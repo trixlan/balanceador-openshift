@@ -1,0 +1,22 @@
+---
+- name: Eliminar balanceador-demo de OpenShift
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    namespace: balanceador-demo
+
+  tasks:
+    - name: Eliminar todos los recursos del namespace
+      kubernetes.core.k8s:
+        state: absent
+        definition:
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: "{{ namespace }}"
+
+    - name: Confirmar eliminacion
+      ansible.builtin.debug:
+        msg: "Namespace {{ namespace }} eliminado correctamente"

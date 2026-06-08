@@ -1,0 +1,83 @@
+---
+- name: Desplegar balanceador-demo en OpenShift
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    namespace: balanceador-demo
+    app_name: balanceador-demo
+    replicas: 3
+
+  tasks:
+    - name: Crear namespace / proyecto
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: "{{ namespace }}"
+            labels:
+              app: "{{ app_name }}"
+
+    - name: Crear ImageStream
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../openshift/imagestream.yaml"
+        namespace: "{{ namespace }}"
+
+    - name: Crear BuildConfig
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../openshift/buildconfig.yaml"
+        namespace: "{{ namespace }}"
+
+    - name: Iniciar build y esperar a que termine
+      community.okd.openshift_build:
+        namespace: "{{ namespace }}"
+        build_config_name: "{{ app_name }}"
+        follow: true
+        wait: true
+        wait_timeout: 300
+
+    - name: Crear Deployment
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../openshift/deployment.yaml"
+        namespace: "{{ namespace }}"
+
+    - name: Crear Service
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../openshift/service.yaml"
+        namespace: "{{ namespace }}"
+
+    - name: Crear Route
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ playbook_dir }}/../openshift/route.yaml"
+        namespace: "{{ namespace }}"
+
+    - name: Esperar a que el Deployment esté disponible
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        name: "{{ app_name }}"
+        namespace: "{{ namespace }}"
+        wait: true
+        wait_condition:
+          type: Available
+          status: "True"
+        wait_timeout: 120
+
+    - name: Obtener URL de la Route
+      kubernetes.core.k8s_info:
+        kind: Route
+        api_version: route.openshift.io/v1
+        name: "{{ app_name }}"
+        namespace: "{{ namespace }}"
+      register: route_info
+
+    - name: Mostrar URL de la aplicacion
+      ansible.builtin.debug:
+        msg: "Aplicacion disponible en: https://{{ route_info.resources[0].spec.host }}/info"

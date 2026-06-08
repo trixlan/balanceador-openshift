@@ -1,0 +1,9 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: balanceador-demo
+  labels:
+    app: balanceador-demo
+spec:
+  lookupPolicy:
+    local: true

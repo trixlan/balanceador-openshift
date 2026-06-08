@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: balanceador-demo
+  labels:
+    app: balanceador-demo
+spec:
+  to:
+    kind: Service
+    name: balanceador-demo
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

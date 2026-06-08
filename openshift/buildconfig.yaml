@@ -1,0 +1,24 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: balanceador-demo
+  labels:
+    app: balanceador-demo
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/tu-usuario/balanceador-openshift.git
+      ref: main
+    contextDir: app
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: balanceador-demo:latest
+  triggers:
+    - type: ConfigChange
+    - type: ImageChange
