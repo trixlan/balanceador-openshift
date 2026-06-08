@@ -27,19 +27,15 @@
         src: "{{ playbook_dir }}/../openshift/imagestream.yaml"
         namespace: "{{ namespace }}"
 
-    - name: Crear BuildConfig
-      kubernetes.core.k8s:
-        state: present
-        src: "{{ playbook_dir }}/../openshift/buildconfig.yaml"
-        namespace: "{{ namespace }}"
+    - name: Crear o reemplazar BuildConfig
+      ansible.builtin.command:
+        cmd: oc replace --force -f {{ playbook_dir }}/../openshift/buildconfig.yaml -n {{ namespace }}
+      changed_when: true
 
-    - name: Iniciar build y esperar a que termine
-      community.okd.openshift_build:
-        namespace: "{{ namespace }}"
-        build_config_name: "{{ app_name }}"
-        follow: true
-        wait: true
-        wait_timeout: 300
+    - name: Iniciar build binario enviando el codigo local y esperar a que termine
+      ansible.builtin.command:
+        cmd: oc start-build {{ app_name }} --from-dir={{ playbook_dir }}/../app/ --wait -n {{ namespace }}
+      changed_when: true
 
     - name: Crear Deployment
       kubernetes.core.k8s:

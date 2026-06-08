@@ -6,11 +6,8 @@ metadata:
     app: balanceador-demo
 spec:
   source:
-    type: Git
-    git:
-      uri: https://github.com/tu-usuario/balanceador-openshift.git
-      ref: main
-    contextDir: app
+    type: Binary
+    binary: {}
   strategy:
     type: Docker
     dockerStrategy:
@@ -19,6 +16,3 @@ spec:
     to:
       kind: ImageStreamTag
       name: balanceador-demo:latest
-  triggers:
-    - type: ConfigChange
-    - type: ImageChange

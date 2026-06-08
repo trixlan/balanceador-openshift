@@ -43,6 +43,11 @@ Respuesta de ejemplo:
 ### Pre-requisitos
 
 ```bash
+# Instalar la librería Python kubernetes (requerida por los módulos de Ansible)
+pip3 install kubernetes --user
+# O en Fedora/RHEL con dnf:
+# sudo dnf install python3-kubernetes
+
 # Instalar colecciones de Ansible
 ansible-galaxy collection install -r ansible/requirements.yml
 
