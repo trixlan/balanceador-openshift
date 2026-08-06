@@ -18,12 +18,24 @@ Respuesta de ejemplo:
 }
 ```
 
+## Interfaz web
+
+La raíz de la aplicación (`/`) sirve una página que consulta `/info` y muestra en vivo qué pod y nodo respondieron. Incluye:
+
+- Consulta manual (botón "Consultar ahora") y auto-refresh configurable (1s / 2s / 5s).
+- Historial de las últimas 25 peticiones con el pod y nodo de cada una.
+- Distribución acumulada de respuestas por pod, para ver visualmente cómo reparte el tráfico el Service.
+
+No requiere configuración adicional: al abrir la URL de la Route en el navegador ya se ve el dashboard.
+
 ## Estructura
 
 ```
 .
 ├── app/
 │   ├── index.js          # Aplicación Node.js
+│   ├── public/
+│   │   └── index.html    # Dashboard web (qué pod está respondiendo)
 │   ├── package.json
 │   └── Dockerfile
 ├── openshift/
@@ -33,14 +45,64 @@ Respuesta de ejemplo:
 │   ├── service.yaml
 │   └── route.yaml
 └── ansible/
-    ├── deploy.yml        # Playbook de despliegue
+    ├── deploy.yml        # Playbook de despliegue (fast track)
     ├── undeploy.yml      # Playbook de limpieza
     └── requirements.yml  # Colecciones necesarias
 ```
 
-## Despliegue con Ansible
+## Despliegue
 
-### Pre-requisitos
+Hay dos formas de desplegar: paso a paso con `oc` (para entender o personalizar cada recurso) o con Ansible como fast track (un solo comando).
+
+### Pre-requisitos comunes
+
+```bash
+# Iniciar sesión en OpenShift
+oc login --token=<token> --server=<api-url>
+```
+
+### Opción A: Paso a paso (manual con oc)
+
+```bash
+# 1. Crear el proyecto/namespace
+oc new-project balanceador-demo
+# Si ya existe, solo cambia a él:
+# oc project balanceador-demo
+
+# 2. Crear el ImageStream
+oc apply -f openshift/imagestream.yaml
+
+# 3. Crear el BuildConfig (build binario tipo Docker)
+oc apply -f openshift/buildconfig.yaml
+
+# 4. Construir la imagen enviando el código local y esperar a que termine
+oc start-build balanceador-demo --from-dir=app/ --wait
+
+# 5. Crear Deployment, Service y Route
+oc apply -f openshift/deployment.yaml
+oc apply -f openshift/service.yaml
+oc apply -f openshift/route.yaml
+
+# 6. Esperar a que el Deployment esté disponible
+oc rollout status deployment/balanceador-demo
+
+# 7. Obtener la URL de la aplicación
+oc get route balanceador-demo -o jsonpath='{.spec.host}'
+```
+
+Para eliminar todo lo creado manualmente:
+
+```bash
+oc delete -f openshift/route.yaml
+oc delete -f openshift/service.yaml
+oc delete -f openshift/deployment.yaml
+oc delete -f openshift/buildconfig.yaml
+oc delete -f openshift/imagestream.yaml
+# Opcional: eliminar el proyecto completo
+oc delete project balanceador-demo
+```
+
+### Opción B: Fast track con Ansible
 
 ```bash
 # Instalar la librería Python kubernetes (requerida por los módulos de Ansible)
@@ -50,12 +112,9 @@ pip3 install kubernetes --user
 
 # Instalar colecciones de Ansible
 ansible-galaxy collection install -r ansible/requirements.yml
-
-# Iniciar sesión en OpenShift
-oc login --token=<token> --server=<api-url>
 ```
 
-### Desplegar
+Desplegar (equivale a todos los pasos de la Opción A en un solo comando):
 
 ```bash
 ansible-playbook ansible/deploy.yml
@@ -63,13 +122,15 @@ ansible-playbook ansible/deploy.yml
 ansible-playbook ansible/deploy.yml -e namespace=mi-namespace
 ```
 
-### Eliminar
+Eliminar:
 
 ```bash
 ansible-playbook ansible/undeploy.yml
 ```
 
 ## Probar el balanceo
+
+Lo más simple es abrir la Route en el navegador y usar el dashboard (ver [Interfaz web](#interfaz-web)) con auto-refresh activado. También se puede hacer por línea de comandos:
 
 ```bash
 ROUTE=$(oc get route balanceador-demo -n balanceador-demo -o jsonpath='{.spec.host}')

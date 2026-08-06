@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balanceador Demo - OpenShift</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171d2b;
+    --panel-border: #262e42;
+    --text: #e8ebf3;
+    --text-dim: #8b93a8;
+    --accent: #4f8cff;
+    --ok: #35c98f;
+    --palette: #4f8cff, #35c98f, #ffb648, #ff6b81, #b06bff, #34cfd6, #ff9f45, #6bd66b;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f6fb;
+      --panel: #ffffff;
+      --panel-border: #e1e5f0;
+      --text: #1b2333;
+      --text-dim: #5b6478;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--text-dim); margin: 0 0 24px; font-size: 0.9rem; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .pod-name { font-weight: 600; font-size: 1.05rem; }
+  .node-name { color: var(--text-dim); font-size: 0.85rem; }
+  .status-msg { margin-top: 8px; font-size: 0.85rem; color: var(--text-dim); }
+  .status-error { color: #ff6b81; }
+
+  .controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:active { opacity: 0.85; }
+  label.toggle { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--text-dim); }
+  select {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 4px 6px;
+  }
+
+  h2 { font-size: 0.95rem; margin: 0 0 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .dist-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.85rem; }
+  .dist-label { width: 160px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dist-bar-track { flex: 1; height: 10px; background: var(--panel-border); border-radius: 6px; overflow: hidden; }
+  .dist-bar-fill { height: 100%; border-radius: 6px; }
+  .dist-count { width: 70px; text-align: right; color: var(--text-dim); flex-shrink: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--panel-border); }
+  th { color: var(--text-dim); font-weight: 500; }
+  td.time { color: var(--text-dim); white-space: nowrap; }
+
+  .empty { color: var(--text-dim); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Balanceador Demo</h1>
+  <p class="sub">Cada petición a <code>/info</code> puede responder un pod distinto. Esta página consulta el endpoint y registra qué pod y nodo atendieron cada respuesta.</p>
+
+  <div class="card">
+    <div class="status-row">
+      <span id="dot" class="dot" style="background:var(--text-dim)"></span>
+      <div>
+        <div id="podName" class="pod-name">Sin datos aún</div>
+        <div id="nodeName" class="node-name">—</div>
+      </div>
+    </div>
+    <div id="statusMsg" class="status-msg"></div>
+  </div>
+
+  <div class="card controls">
+    <button id="btnFetch">Consultar ahora</button>
+    <label class="toggle">
+      <input type="checkbox" id="autoToggle">
+      Auto-refresh
+    </label>
+    <select id="intervalSelect">
+      <option value="1000">cada 1s</option>
+      <option value="2000" selected>cada 2s</option>
+      <option value="5000">cada 5s</option>
+    </select>
+    <label class="toggle" style="margin-left:auto">
+      <button id="btnClear" style="background:transparent;color:var(--text-dim);border:1px solid var(--panel-border);padding:6px 12px;">Limpiar historial</button>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>Distribución por pod</h2>
+    <div id="distribution"><p class="empty">Todavía no hay peticiones registradas.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Historial (últimas 25 peticiones)</h2>
+    <table>
+      <thead><tr><th>Hora</th><th>Pod</th><th>Nodo</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+    <p id="historyEmpty" class="empty">Todavía no hay peticiones registradas.</p>
+  </div>
+</div>
+
+<script>
+  const palette = getComputedStyle(document.documentElement).getPropertyValue('--palette').split(',').map(c => c.trim());
+  const podColors = new Map();
+  function colorFor(pod) {
+    if (!podColors.has(pod)) {
+      podColors.set(pod, palette[podColors.size % palette.length]);
+    }
+    return podColors.get(pod);
+  }
+
+  const history = [];
+  const counts = new Map();
+  const MAX_HISTORY = 25;
+
+  const dot = document.getElementById('dot');
+  const podNameEl = document.getElementById('podName');
+  const nodeNameEl = document.getElementById('nodeName');
+  const statusMsg = document.getElementById('statusMsg');
+  const historyBody = document.getElementById('historyBody');
+  const historyEmpty = document.getElementById('historyEmpty');
+  const distribution = document.getElementById('distribution');
+  const autoToggle = document.getElementById('autoToggle');
+  const intervalSelect = document.getElementById('intervalSelect');
+
+  let timer = null;
+
+  async function fetchInfo() {
+    try {
+      const res = await fetch('/info', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      onSuccess(data);
+    } catch (err) {
+      statusMsg.textContent = 'Error al consultar /info: ' + err.message;
+      statusMsg.classList.add('status-error');
+    }
+  }
+
+  function onSuccess(data) {
+    statusMsg.classList.remove('status-error');
+    statusMsg.textContent = data.message || '';
+
+    const color = colorFor(data.pod);
+    dot.style.background = color;
+    podNameEl.textContent = data.pod;
+    nodeNameEl.textContent = data.node;
+
+    const time = new Date().toLocaleTimeString();
+    history.unshift({ time, pod: data.pod, node: data.node, color });
+    if (history.length > MAX_HISTORY) history.pop();
+    counts.set(data.pod, (counts.get(data.pod) || 0) + 1);
+
+    renderHistory();
+    renderDistribution();
+  }
+
+  function renderHistory() {
+    historyEmpty.style.display = history.length ? 'none' : 'block';
+    historyBody.innerHTML = history.map(h => `
+      <tr>
+        <td class="time">${h.time}</td>
+        <td><span class="dot" style="background:${h.color};display:inline-block;width:8px;height:8px;margin-right:6px;"></span>${h.pod}</td>
+        <td>${h.node}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderDistribution() {
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    if (!total) {
+      distribution.innerHTML = '<p class="empty">Todavía no hay peticiones registradas.</p>';
+      return;
+    }
+    const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    distribution.innerHTML = rows.map(([pod, count]) => {
+      const pct = Math.round((count / total) * 100);
+      const color = colorFor(pod);
+      return `
+        <div class="dist-row">
+          <div class="dist-label" title="${pod}">${pod}</div>
+          <div class="dist-bar-track"><div class="dist-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+          <div class="dist-count">${count} (${pct}%)</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function setAuto(enabled) {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (enabled) {
+      const ms = Number(intervalSelect.value);
+      timer = setInterval(fetchInfo, ms);
+    }
+  }
+
+  document.getElementById('btnFetch').addEventListener('click', fetchInfo);
+  document.getElementById('btnClear').addEventListener('click', (e) => {
+    e.preventDefault();
+    history.length = 0;
+    counts.clear();
+    renderHistory();
+    renderDistribution();
+  });
+  autoToggle.addEventListener('change', () => setAuto(autoToggle.checked));
+  intervalSelect.addEventListener('change', () => { if (autoToggle.checked) setAuto(true); });
+
+  fetchInfo();
+</script>
+</body>
+</html>
