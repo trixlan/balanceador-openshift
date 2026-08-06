@@ -6,11 +6,16 @@
 
   vars:
     namespace: balanceador-demo
+    # En clusters de laboratorio/entrenamiento el API server suele usar
+    # certificado autofirmado. Pasar -e k8s_validate_certs=true para
+    # validarlo en un cluster con CA de confianza.
+    k8s_validate_certs: false
 
   tasks:
     - name: Eliminar todos los recursos del namespace
       kubernetes.core.k8s:
         state: absent
+        validate_certs: "{{ k8s_validate_certs }}"
         definition:
           apiVersion: v1
           kind: Namespace

@@ -8,11 +8,16 @@
     namespace: balanceador-demo
     app_name: balanceador-demo
     replicas: 3
+    # En clusters de laboratorio/entrenamiento el API server suele usar
+    # certificado autofirmado. Pasar -e k8s_validate_certs=true para
+    # validarlo en un cluster con CA de confianza.
+    k8s_validate_certs: false
 
   tasks:
     - name: Crear namespace / proyecto
       kubernetes.core.k8s:
         state: present
+        validate_certs: "{{ k8s_validate_certs }}"
         definition:
           apiVersion: v1
           kind: Namespace
@@ -24,6 +29,7 @@
     - name: Crear ImageStream
       kubernetes.core.k8s:
         state: present
+        validate_certs: "{{ k8s_validate_certs }}"
         src: "{{ playbook_dir }}/../openshift/imagestream.yaml"
         namespace: "{{ namespace }}"
 
@@ -40,18 +46,21 @@
     - name: Crear Deployment
       kubernetes.core.k8s:
         state: present
+        validate_certs: "{{ k8s_validate_certs }}"
         src: "{{ playbook_dir }}/../openshift/deployment.yaml"
         namespace: "{{ namespace }}"
 
     - name: Crear Service
       kubernetes.core.k8s:
         state: present
+        validate_certs: "{{ k8s_validate_certs }}"
         src: "{{ playbook_dir }}/../openshift/service.yaml"
         namespace: "{{ namespace }}"
 
     - name: Crear Route
       kubernetes.core.k8s:
         state: present
+        validate_certs: "{{ k8s_validate_certs }}"
         src: "{{ playbook_dir }}/../openshift/route.yaml"
         namespace: "{{ namespace }}"
 
@@ -60,6 +69,7 @@
         kind: Deployment
         name: "{{ app_name }}"
         namespace: "{{ namespace }}"
+        validate_certs: "{{ k8s_validate_certs }}"
         wait: true
         wait_condition:
           type: Available
@@ -72,6 +82,7 @@
         api_version: route.openshift.io/v1
         name: "{{ app_name }}"
         namespace: "{{ namespace }}"
+        validate_certs: "{{ k8s_validate_certs }}"
       register: route_info
 
     - name: Mostrar URL de la aplicacion

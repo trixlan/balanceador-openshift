@@ -59,7 +59,12 @@ Hay dos formas de desplegar: paso a paso con `oc` (para entender o personalizar 
 ```bash
 # Iniciar sesión en OpenShift
 oc login --token=<token> --server=<api-url>
+
+# Si el cluster usa certificado autofirmado (típico en labs/entrenamiento):
+oc login --insecure-skip-tls-verify=true --token=<token> --server=<api-url>
 ```
+
+> **Nota sobre certificados autofirmados:** si al ejecutar el playbook de Ansible ves un error `SSLCertVerificationError: self-signed certificate in certificate chain`, es porque los módulos `kubernetes.core.k8s` validan el certificado del API server por defecto. El playbook ya trae la variable `k8s_validate_certs: false`, pensada para este tipo de clusters de práctica. Si tu cluster tiene un certificado válido (CA de confianza), puedes forzar la validación con `-e k8s_validate_certs=true`.
 
 ### Opción A: Paso a paso (manual con oc)
 
