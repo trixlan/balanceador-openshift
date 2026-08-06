@@ -4,6 +4,9 @@ metadata:
   name: balanceador-demo
   labels:
     app: balanceador-demo
+  annotations:
+    haproxy.router.openshift.io/balance: roundrobin
+    haproxy.router.openshift.io/disable_cookies: "true"
 spec:
   to:
     kind: Service

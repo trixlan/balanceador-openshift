@@ -147,3 +147,5 @@ done
 ```
 
 Verás que las respuestas alternan entre los diferentes pods y nodos del clúster.
+
+> **¿Siempre responde el mismo pod?** El Route trae las anotaciones `haproxy.router.openshift.io/balance: roundrobin` y `haproxy.router.openshift.io/disable_cookies: "true"` para forzar reparto round robin real (sin ellas, el router puede usar `source`, que fija cada cliente a un mismo pod por IP). Si ya tenías el Route creado antes de este cambio, aplica de nuevo `oc apply -f openshift/route.yaml -n balanceador-demo` (no hace falta reconstruir la imagen, es solo metadata del Route).
