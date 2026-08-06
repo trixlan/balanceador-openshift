@@ -11,6 +11,12 @@ app.get('/info', (req, res) => {
   const podName = process.env.POD_NAME || os.hostname();
   const nodeName = process.env.NODE_NAME || 'unknown';
 
+  // Cierra la conexión TCP tras responder para que cada petición del
+  // navegador abra una conexión nueva: el router de OpenShift balancea
+  // por conexión, no por petición, así que el keep-alive mantendría
+  // todas las peticiones pegadas al mismo pod.
+  res.set('Connection', 'close');
+
   res.json({
     pod: podName,
     node: nodeName,
